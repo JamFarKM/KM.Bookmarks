@@ -61,7 +61,7 @@ function TileGroup({
     e.dataTransfer.dropEffect = 'move';
   };
 
-  const handleDrop = (targetTileId: string, targetSubGroupId?: string) => (e: React.DragEvent) => {
+  const handleDrop = (targetTileId: string, targetSubGroupId?: string) => async (e: React.DragEvent) => {
     e.preventDefault();
     if (!draggedTileId || draggedTileId === targetTileId) {
       setDraggedTileId(null);
@@ -113,6 +113,29 @@ function TileGroup({
         newTiles.splice(targetIndex, 0, removed);
 
         onReorderTiles(newTiles.map((t) => t.id));
+      }
+    } else if (onMoveTile) {
+      if (targetSubGroupIdNormalized && onReorderTilesInSubGroup) {
+        const subGroup = group.subGroups?.find((sg) => sg.id === targetSubGroupIdNormalized);
+        const sortedTiles = subGroup ? [...subGroup.tiles].sort((a, b) => a.order - b.order) : [];
+        const targetIndex = sortedTiles.findIndex((t) => t.id === targetTileId);
+        const newTileIds = sortedTiles.map((t) => t.id);
+        const insertIndex = targetIndex === -1 ? newTileIds.length : targetIndex;
+        newTileIds.splice(insertIndex, 0, draggedTileId);
+
+        await onMoveTile(draggedTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
+        await onReorderTilesInSubGroup(targetSubGroupIdNormalized, newTileIds);
+      } else if (!targetSubGroupIdNormalized && onReorderTiles) {
+        const sortedTiles = [...group.tiles].sort((a, b) => a.order - b.order);
+        const targetIndex = sortedTiles.findIndex((t) => t.id === targetTileId);
+        const newTileIds = sortedTiles.map((t) => t.id);
+        const insertIndex = targetIndex === -1 ? newTileIds.length : targetIndex;
+        newTileIds.splice(insertIndex, 0, draggedTileId);
+
+        await onMoveTile(draggedTileId, draggedFromSubGroupIdNormalized, null);
+        await onReorderTiles(newTileIds);
+      } else {
+        await onMoveTile(draggedTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
       }
     }
 

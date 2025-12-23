@@ -13,13 +13,13 @@ interface TileModalProps {
 }
 
 const PRESET_COLORS = [
-  '#F44336', '#E91E63', '#9C27B0', '#673AB7',
-  '#3F51B5', '#2196F3', '#03A9F4', '#00BCD4',
-  '#009688', '#4CAF50', '#8BC34A', '#CDDC39',
-  '#FFC107', '#FF9800', '#FF5722', '#795548',
+  '#7aa2f7', '#6fb9d8', '#79cdbf', '#8fd48a',
+  '#cfe096', '#f2d28f', '#e9b584', '#e39b9b',
+  '#d9a6e3', '#b9b7f0', '#9fb8e6', '#8ab3c9',
+  '#7fb7a8', '#9ec2a4', '#d8c29b', '#c8a4a4',
 ];
 
-function TileModal({ isOpen, onClose, onSave, initialTitle = '', initialUrl = '', initialColor = '#2196F3', mode }: TileModalProps) {
+function TileModal({ isOpen, onClose, onSave, initialTitle = '', initialUrl = '', initialColor = '#7aa2f7', mode }: TileModalProps) {
   const [title, setTitle] = useState(initialTitle);
   const [url, setUrl] = useState(initialUrl);
   const [color, setColor] = useState(initialColor);
@@ -27,7 +27,7 @@ function TileModal({ isOpen, onClose, onSave, initialTitle = '', initialUrl = ''
   useEffect(() => {
     setTitle(initialTitle);
     setUrl(initialUrl);
-    setColor(initialColor || '#2196F3');
+    setColor(initialColor || '#7aa2f7');
   }, [initialTitle, initialUrl, initialColor, isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -36,7 +36,7 @@ function TileModal({ isOpen, onClose, onSave, initialTitle = '', initialUrl = ''
       onSave(title.trim(), url.trim(), color);
       setTitle('');
       setUrl('');
-      setColor('#2196F3');
+      setColor('#7aa2f7');
       onClose();
     }
   };

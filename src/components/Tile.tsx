@@ -21,7 +21,12 @@ function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragE
     }
   };
 
-  const tileColor = tile.color || '#2196F3';
+  const handleDragStart = (e: React.DragEvent) => {
+    e.stopPropagation();
+    onDragStart?.(e);
+  };
+
+  const tileColor = tile.color || '#7aa2f7';
 
   const menuItems: MenuItem[] = [];
   if (onEdit) {
@@ -37,13 +42,12 @@ function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragE
       className={`tile ${isDragging ? 'dragging' : ''}`}
       onClick={handleClick}
       draggable
-      onDragStart={onDragStart}
+      onDragStart={handleDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
       style={{
-        borderLeft: `4px solid ${tileColor}`,
-        background: `linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%)`,
+        ['--tile-color' as any]: tileColor,
       }}
     >
       <div className="tile-content">

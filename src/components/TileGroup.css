@@ -9,14 +9,14 @@
   gap: 16px;
   margin-bottom: 20px;
   padding-bottom: 12px;
-  border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+  border-bottom: 2px solid var(--border);
   min-width: 0;
 }
 
 .tile-group-title {
   font-size: 24px;
   font-weight: 700;
-  color: white;
+  color: var(--text-primary);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -40,11 +40,11 @@
   width: 100%;
   padding: 40px;
   text-align: center;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-soft);
   font-size: 16px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.7);
   border-radius: 12px;
-  border: 2px dashed rgba(255, 255, 255, 0.2);
+  border: 2px dashed var(--border);
 }
 
 .sub-groups-container {
@@ -62,15 +62,15 @@
 .ungrouped-tiles-title {
   font-size: 18px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-muted);
   margin: 0 0 12px 0;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid var(--border);
 }
 
 .drop-target .sub-group {
-  border-color: rgba(255, 255, 255, 0.6);
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.5);
+  border-color: rgba(111, 143, 248, 0.6);
+  background: rgba(111, 143, 248, 0.1);
+  box-shadow: 0 0 0 2px rgba(111, 143, 248, 0.3);
 }
 

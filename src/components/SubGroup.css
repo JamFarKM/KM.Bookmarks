@@ -1,9 +1,9 @@
 .sub-group {
-  border: 2px dashed rgba(255, 255, 255, 0.3);
+  border: 2px dashed var(--border);
   border-radius: 12px;
   padding: 16px;
   margin-bottom: 20px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.7);
   transition: all 0.3s ease;
   width: fit-content;
   max-width: 100%;
@@ -11,8 +11,8 @@
 }
 
 .sub-group:hover {
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(36, 53, 75, 0.2);
+  background: rgba(255, 255, 255, 0.82);
 }
 
 .sub-group.dragging {
@@ -27,14 +27,14 @@
   gap: 12px;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid var(--border);
   min-width: 0;
 }
 
 .sub-group-title {
   font-size: 16px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text-primary);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -58,10 +58,10 @@
   width: 200px;
   padding: 20px;
   text-align: center;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-soft);
   font-size: 14px;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(255, 255, 255, 0.6);
   border-radius: 8px;
-  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border: 1px dashed var(--border);
 }
 

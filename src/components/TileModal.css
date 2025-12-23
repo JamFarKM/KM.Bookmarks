@@ -51,6 +51,9 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
+  background-image: var(--noise-texture);
+  background-blend-mode: soft-light;
+  background-size: 120px 120px;
 }
 
 .form-btn-cancel {

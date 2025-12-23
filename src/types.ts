@@ -10,6 +10,7 @@ export interface SubGroup {
   id: string;
   name: string;
   order: number;
+  linkUrl?: string;
   tiles: Tile[];
 }
 

@@ -1,5 +1,6 @@
 .tile-group {
   margin-bottom: 40px;
+  width: 100%;
 }
 
 .tile-group-header {
@@ -34,6 +35,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
+  width: 100%;
+}
+
+.ungrouped-drop-target {
+  padding: 24px 28px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  color: var(--text-soft);
+  background: var(--surface);
+  text-align: center;
+  font-size: 14px;
+  width: 100%;
 }
 
 .empty-group {
@@ -53,10 +66,17 @@
   flex-wrap: wrap;
   gap: 20px;
   align-items: flex-start;
+  width: 100%;
 }
+
 
 .ungrouped-tiles-section {
   margin-top: 20px;
+}
+
+.ungrouped-tiles-section.ungrouped-tiles-padded {
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 .ungrouped-tiles-title {

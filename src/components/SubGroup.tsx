@@ -12,6 +12,7 @@ interface SubGroupProps {
   onAddTile?: () => void;
   onEditSubGroup?: () => void;
   onDeleteSubGroup?: () => void;
+  onSetTitleLink?: () => void;
   onReorderTiles?: (tileIds: string[]) => void;
   onDragStart?: (tileId: string) => (e: React.DragEvent) => void;
   onDrop?: (targetTileId: string) => (e: React.DragEvent) => void;
@@ -31,6 +32,7 @@ function SubGroup({
   onAddTile,
   onEditSubGroup,
   onDeleteSubGroup,
+  onSetTitleLink,
   onDragStart,
   onDrop,
   onDragEnd,
@@ -59,6 +61,9 @@ function SubGroup({
   if (onDeleteSubGroup) {
     menuItems.push({ label: 'Delete Sub-Group', onClick: onDeleteSubGroup, danger: true });
   }
+  if (onSetTitleLink) {
+    menuItems.push({ label: 'Set Title Link', onClick: onSetTitleLink });
+  }
 
   const handleContextMenu = (e: React.MouseEvent) => {
     if (menuItems.length === 0) return;
@@ -79,7 +84,19 @@ function SubGroup({
       onContextMenu={handleContextMenu}
     >
       <div className="sub-group-header">
-        <h3 className="sub-group-title">{subGroup.name}</h3>
+        <h3 className="sub-group-title">
+          {subGroup.linkUrl ? (
+            <a
+              className="sub-group-title-link"
+              href={subGroup.linkUrl}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {subGroup.name}
+            </a>
+          ) : (
+            subGroup.name
+          )}
+        </h3>
         {menuItems.length > 0 && (
           <DropdownMenu
             items={menuItems}

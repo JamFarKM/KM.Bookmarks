@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Tab } from '../types';
-import DropdownMenu from './DropdownMenu';
+import DropdownMenu, { MenuItem } from './DropdownMenu';
 import './TabBar.css';
 
 interface TabBarProps {
@@ -13,6 +13,9 @@ interface TabBarProps {
   onAddGroup: () => void;
   onImport: () => void;
   onExport: () => void;
+  isDarkMode: boolean;
+  onToggleTheme: () => void;
+  isSearchActive: boolean;
 }
 
 const TabBar: React.FC<TabBarProps> = ({
@@ -25,13 +28,19 @@ const TabBar: React.FC<TabBarProps> = ({
   onAddGroup,
   onImport,
   onExport,
+  isDarkMode,
+  onToggleTheme,
+  isSearchActive,
 }) => {
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [contextMenuTabId, setContextMenuTabId] = useState<string | null>(null);
+  const [contextMenuPosition, setContextMenuPosition] = useState({ top: 0, left: 0 });
 
   const handleRenameClick = (tab: Tab) => {
     setEditingTabId(tab.id);
     setEditingName(tab.name);
+    setContextMenuTabId(null);
   };
 
   const handleRenameSubmit = (tabId: string) => {
@@ -51,6 +60,31 @@ const TabBar: React.FC<TabBarProps> = ({
     if (confirm(`Are you sure you want to delete the tab "${tabName}"?`)) {
       onDeleteTab(tabId);
     }
+    setContextMenuTabId(null);
+  };
+
+  const handleTabContextMenu = (tab: Tab) => (e: React.MouseEvent) => {
+    if (isSearchActive) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenuPosition({ top: e.clientY, left: e.clientX });
+    setContextMenuTabId(tab.id);
+  };
+
+  const handleTabClick = (tabId: string) => {
+    if (isSearchActive) {
+      return;
+    }
+    setContextMenuTabId(null);
+    onTabClick(tabId);
+  };
+
+  const handleMenuOpenChange = (isOpen: boolean) => {
+    if (!isOpen) {
+      setContextMenuTabId(null);
+    }
   };
 
   return (
@@ -58,69 +92,71 @@ const TabBar: React.FC<TabBarProps> = ({
       <div className="tab-list">
         {tabs
           .sort((a, b) => a.order - b.order)
-          .map((tab) => (
-            <div
-              key={tab.id}
-              className={`tab ${tab.id === activeTabId ? 'active' : ''}`}
-            >
-              {editingTabId === tab.id ? (
-                <input
-                  type="text"
-                  className="tab-rename-input"
-                  value={editingName}
-                  onChange={(e) => setEditingName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleRenameSubmit(tab.id);
-                    } else if (e.key === 'Escape') {
-                      handleRenameCancel();
-                    }
-                  }}
-                  onBlur={() => handleRenameSubmit(tab.id)}
-                  autoFocus
-                />
-              ) : (
-                <>
-                  <span
-                    className="tab-name"
-                    onClick={() => onTabClick(tab.id)}
-                  >
-                    {tab.name}
-                  </span>
-                  <div className="tab-actions">
-                    <DropdownMenu
-                      items={[
-                        {
-                          label: 'Rename',
-                          onClick: () => handleRenameClick(tab),
-                          icon: '✏️',
-                        },
-                        {
-                          label: 'Delete',
-                          onClick: () => handleDeleteClick(tab.id, tab.name),
-                          icon: '🗑️',
-                          danger: true,
-                        },
-                      ]}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
+          .map((tab) => {
+            const menuItems: MenuItem[] = [
+              { label: 'Rename', onClick: () => handleRenameClick(tab) },
+              { label: 'Delete', onClick: () => handleDeleteClick(tab.id, tab.name), danger: true },
+            ];
+
+            return (
+              <div
+                key={tab.id}
+                className={`tab ${tab.id === activeTabId ? 'active' : ''} ${isSearchActive ? 'tab-disabled' : ''}`}
+                onClick={() => handleTabClick(tab.id)}
+                onContextMenu={editingTabId || isSearchActive ? undefined : handleTabContextMenu(tab)}
+                aria-disabled={isSearchActive}
+              >
+                {editingTabId === tab.id ? (
+                  <input
+                    type="text"
+                    className="tab-rename-input"
+                    value={editingName}
+                    onChange={(e) => setEditingName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleRenameSubmit(tab.id);
+                      } else if (e.key === 'Escape') {
+                        handleRenameCancel();
+                      }
+                    }}
+                    onBlur={() => handleRenameSubmit(tab.id)}
+                    autoFocus
+                  />
+                ) : (
+                  <>
+                    <span className="tab-name">
+                      {tab.name}
+                    </span>
+                    {contextMenuTabId === tab.id && (
+                      <DropdownMenu
+                        items={menuItems}
+                        isOpen
+                        onOpenChange={handleMenuOpenChange}
+                        position={contextMenuPosition}
+                        hideTrigger
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
         <button className="add-tab-button" onClick={onAddTab}>
           + New Tab
         </button>
       </div>
       <div className="tab-bar-actions">
+        <button className="tab-bar-btn" onClick={onToggleTheme}>
+          {isDarkMode ? 'Light mode' : 'Dark mode'}
+        </button>
         <button className="tab-bar-btn" onClick={onImport}>
-          📥 Import
+          Import
         </button>
         <button className="tab-bar-btn" onClick={onExport}>
-          📤 Export
+          Export
         </button>
         <button className="tab-bar-btn primary" onClick={onAddGroup}>
-          ➕ Add Group
+          Add Group
         </button>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { BookmarkData } from './types';
 import {
   loadData,
@@ -36,6 +36,16 @@ import './App.css';
 function App() {
   const [data, setData] = useState<BookmarkData>({ tabs: [] });
   const [loading, setLoading] = useState(true);
+  const [searchInputValue, setSearchInputValue] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    const saved = window.localStorage.getItem('bookmarkTilesTheme');
+    return saved === 'dark';
+  });
+  const [searchAnimate, setSearchAnimate] = useState(false);
+  const [tabAnimate, setTabAnimate] = useState(false);
+  const lastSearchSignatureRef = useRef<string>('');
 
   // Modal states
   const [groupModal, setGroupModal] = useState<{ isOpen: boolean; mode: 'add' | 'edit'; groupId?: string; initialName?: string }>({
@@ -77,14 +87,48 @@ function App() {
     refreshData().then(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    document.body.classList.toggle('theme-dark', isDarkMode);
+    window.localStorage.setItem('bookmarkTilesTheme', isDarkMode ? 'dark' : 'light');
+  }, [isDarkMode]);
+
+  useEffect(() => {
+    if (!loading) {
+      searchInputRef.current?.focus();
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQuery(searchInputValue);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [searchInputValue]);
+
+  useEffect(() => {
+    if (!data.activeTabId) return;
+    setTabAnimate(true);
+    const timer = window.setTimeout(() => setTabAnimate(false), 260);
+    return () => window.clearTimeout(timer);
+  }, [data.activeTabId]);
+
   // Group handlers
   const handleAddGroup = () => {
     setGroupModal({ isOpen: true, mode: 'add' });
   };
 
+  const findGroupById = (groupId: string) => {
+    for (const tab of data.tabs) {
+      const group = tab.groups.find((g) => g.id === groupId);
+      if (group) {
+        return group;
+      }
+    }
+    return undefined;
+  };
+
   const handleEditGroup = (groupId: string) => {
-    const activeTab = data.tabs.find((t) => t.id === data.activeTabId);
-    const group = activeTab?.groups.find((g) => g.id === groupId);
+    const group = findGroupById(groupId);
     if (group) {
       setGroupModal({ isOpen: true, mode: 'edit', groupId, initialName: group.name });
     }
@@ -112,8 +156,7 @@ function App() {
   };
 
   const handleEditTile = (groupId: string, tileId: string, subGroupId?: string) => {
-    const activeTab = data.tabs.find((t) => t.id === data.activeTabId);
-    const group = activeTab?.groups.find((g) => g.id === groupId);
+    const group = findGroupById(groupId);
     let tile;
 
     if (subGroupId) {
@@ -206,12 +249,25 @@ function App() {
   };
 
   const handleEditSubGroup = (groupId: string, subGroupId: string) => {
-    const activeTab = data.tabs.find((t) => t.id === data.activeTabId);
-    const group = activeTab?.groups.find((g) => g.id === groupId);
+    const group = findGroupById(groupId);
     const subGroup = group?.subGroups?.find((sg) => sg.id === subGroupId);
     if (subGroup) {
       setSubGroupModal({ isOpen: true, mode: 'edit', groupId, subGroupId, initialName: subGroup.name });
     }
+  };
+
+  const handleSetSubGroupLink = async (groupId: string, subGroupId: string) => {
+    const group = findGroupById(groupId);
+    const subGroup = group?.subGroups?.find((sg) => sg.id === subGroupId);
+    if (!subGroup) return;
+
+    const current = subGroup.linkUrl || '';
+    const url = prompt('Enter a link for this subgroup title:', current);
+    if (url === null) return;
+
+    const trimmed = url.trim();
+    await updateSubGroup(groupId, subGroupId, { linkUrl: trimmed || undefined });
+    await refreshData();
   };
 
   const handleDeleteSubGroup = async (groupId: string, subGroupId: string) => {
@@ -315,12 +371,204 @@ function App() {
     await refreshData();
   };
 
+  const activeTab = data.tabs.find((t) => t.id === data.activeTabId);
+  const activeGroups = activeTab?.groups || [];
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const hasAnyGroups = data.tabs.some((tab) => tab.groups.length > 0);
+
+  const matchesText = (value: string | undefined) =>
+    Boolean(value && value.toLowerCase().includes(normalizedQuery));
+
+  const isDistanceOneOrLess = (left: string, right: string) => {
+    if (left === right) return true;
+    const a = left.toLowerCase();
+    const b = right.toLowerCase();
+    const aLen = a.length;
+    const bLen = b.length;
+    if (Math.abs(aLen - bLen) > 1) return false;
+    if (aLen === 0 || bLen === 0) return Math.max(aLen, bLen) <= 1;
+
+    let i = 0;
+    let j = 0;
+    let edits = 0;
+    while (i < aLen && j < bLen) {
+      if (a[i] === b[j]) {
+        i += 1;
+        j += 1;
+        continue;
+      }
+      edits += 1;
+      if (edits > 1) return false;
+      if (aLen > bLen) {
+        i += 1;
+      } else if (bLen > aLen) {
+        j += 1;
+      } else {
+        i += 1;
+        j += 1;
+      }
+    }
+    if (i < aLen || j < bLen) {
+      edits += 1;
+    }
+    return edits <= 1;
+  };
+
+  const matchesFuzzy = (value: string | undefined) => {
+    if (!value || !normalizedQuery) return false;
+    const target = value.toLowerCase();
+    const query = normalizedQuery.toLowerCase();
+
+    if (isDistanceOneOrLess(target, query)) return true;
+
+    const tokens = target.split(/[^a-z0-9]+/i).filter(Boolean);
+    return tokens.some((token) => {
+      if (isDistanceOneOrLess(token, query)) return true;
+      if (query.length >= token.length) return false;
+      for (let i = 1; i <= token.length; i += 1) {
+        const prefix = token.slice(0, i);
+        if (isDistanceOneOrLess(prefix, query)) return true;
+      }
+      return false;
+    });
+  };
+
+  const filterGroups = (groups: typeof activeGroups) =>
+    groups
+      .map((group) => {
+        const groupMatches = matchesText(group.name);
+        const filteredTiles = group.tiles.filter((tile) =>
+          matchesText(tile.title) || matchesText(tile.url)
+        );
+
+        const filteredSubGroups =
+          group.subGroups
+            ?.map((subGroup) => {
+              const subGroupMatches = matchesText(subGroup.name);
+              const matchingTiles = subGroup.tiles.filter((tile) =>
+                matchesText(tile.title) || matchesText(tile.url)
+              );
+
+              if (!groupMatches && !subGroupMatches && matchingTiles.length === 0) {
+                return null;
+              }
+
+              return {
+                ...subGroup,
+                tiles: groupMatches || subGroupMatches ? subGroup.tiles : matchingTiles,
+              };
+            })
+            .filter((subGroup): subGroup is NonNullable<typeof subGroup> => Boolean(subGroup)) || [];
+
+        if (!groupMatches && filteredTiles.length === 0 && filteredSubGroups.length === 0) {
+          return null;
+        }
+
+        return {
+          ...group,
+          tiles: groupMatches ? group.tiles : filteredTiles,
+          subGroups: filteredSubGroups,
+        };
+      })
+      .filter((group): group is NonNullable<typeof group> => Boolean(group));
+
+  const searchResultsExact = normalizedQuery
+    ? data.tabs
+        .map((tab) => ({
+          tabId: tab.id,
+          tabName: tab.name,
+          groups: filterGroups(tab.groups),
+        }))
+        .filter((tab) => tab.groups.length > 0)
+    : [];
+
+  const filterGroupsFuzzy = (groups: typeof activeGroups) =>
+    groups
+      .map((group) => {
+        const groupMatches = matchesFuzzy(group.name);
+        const filteredTiles = group.tiles.filter((tile) =>
+          matchesFuzzy(tile.title) || matchesFuzzy(tile.url)
+        );
+
+        const filteredSubGroups =
+          group.subGroups
+            ?.map((subGroup) => {
+              const subGroupMatches = matchesFuzzy(subGroup.name);
+              const matchingTiles = subGroup.tiles.filter((tile) =>
+                matchesFuzzy(tile.title) || matchesFuzzy(tile.url)
+              );
+
+              if (!groupMatches && !subGroupMatches && matchingTiles.length === 0) {
+                return null;
+              }
+
+              return {
+                ...subGroup,
+                tiles: groupMatches || subGroupMatches ? subGroup.tiles : matchingTiles,
+              };
+            })
+            .filter((subGroup): subGroup is NonNullable<typeof subGroup> => Boolean(subGroup)) || [];
+
+        if (!groupMatches && filteredTiles.length === 0 && filteredSubGroups.length === 0) {
+          return null;
+        }
+
+        return {
+          ...group,
+          tiles: groupMatches ? group.tiles : filteredTiles,
+          subGroups: filteredSubGroups,
+        };
+      })
+      .filter((group): group is NonNullable<typeof group> => Boolean(group));
+
+  const searchResultsFuzzy = normalizedQuery
+    ? data.tabs
+        .map((tab) => ({
+          tabId: tab.id,
+          tabName: tab.name,
+          groups: filterGroupsFuzzy(tab.groups),
+        }))
+        .filter((tab) => tab.groups.length > 0)
+    : [];
+
+  const searchResults = searchResultsExact.length > 0 ? searchResultsExact : searchResultsFuzzy;
+
+  const searchSignature = useMemo(() => {
+    if (!normalizedQuery) {
+      return '';
+    }
+    const parts: string[] = [];
+    for (const tab of searchResults) {
+      for (const group of tab.groups) {
+        parts.push(`g:${group.id}`);
+        for (const tile of group.tiles) {
+          parts.push(`t:${tile.id}`);
+        }
+        if (group.subGroups) {
+          for (const subGroup of group.subGroups) {
+            parts.push(`sg:${subGroup.id}`);
+            for (const tile of subGroup.tiles) {
+              parts.push(`t:${tile.id}`);
+            }
+          }
+        }
+      }
+    }
+    return parts.join('|');
+  }, [normalizedQuery, searchResults]);
+
+  useEffect(() => {
+    if (!searchQuery) return;
+    if (searchSignature === lastSearchSignatureRef.current) return;
+    lastSearchSignatureRef.current = searchSignature;
+    setSearchAnimate(true);
+    const timer = window.setTimeout(() => setSearchAnimate(false), 260);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, searchSignature]);
+
   if (loading) {
     return <div className="loading">Loading...</div>;
   }
-
-  const activeTab = data.tabs.find((t) => t.id === data.activeTabId);
-  const activeGroups = activeTab?.groups || [];
 
   return (
     <div className="app">
@@ -334,13 +582,60 @@ function App() {
         onAddGroup={handleAddGroup}
         onImport={handleImport}
         onExport={handleExport}
+        isDarkMode={isDarkMode}
+        onToggleTheme={() => setIsDarkMode((prev) => !prev)}
+        isSearchActive={normalizedQuery.length > 0}
       />
 
       <div className="app-content">
-        {activeGroups.length === 0 ? (
+        <div className="search-bar">
+          <input
+            type="search"
+            placeholder="Search bookmarks or sub-groups..."
+            value={searchInputValue}
+            onChange={(e) => setSearchInputValue(e.target.value)}
+            className="search-input"
+            aria-label="Search bookmarks and sub-groups"
+            ref={searchInputRef}
+          />
+        </div>
+        <div className={`app-results ${searchAnimate || tabAnimate ? 'results-fade' : ''}`}>
+        {!hasAnyGroups ? (
           <div style={{ textAlign: 'center', color: 'white', fontSize: '18px', marginTop: '60px' }}>
             No groups yet. Click "Add Group" to get started!
           </div>
+        ) : normalizedQuery && searchResults.length === 0 ? (
+          <div style={{ textAlign: 'center', color: 'white', fontSize: '16px', marginTop: '40px' }}>
+            No bookmarks or sub-groups match your search.
+          </div>
+        ) : normalizedQuery ? (
+          searchResults.map((tab) => (
+            <div key={tab.tabId} className="search-tab-section">
+              <div className="search-tab-title">{tab.tabName}</div>
+              {tab.groups
+                .sort((a, b) => a.order - b.order)
+                .map((group) => (
+                  <TileGroup
+                    key={group.id}
+                    group={group}
+                    onAddTile={() => handleAddTile(group.id)}
+                    onEditGroup={() => handleEditGroup(group.id)}
+                    onDeleteGroup={() => handleDeleteGroup(group.id)}
+                    onEditTile={(tileId, subGroupId) => handleEditTile(group.id, tileId, subGroupId)}
+                    onDeleteTile={(tileId, subGroupId) => handleDeleteTile(group.id, tileId, subGroupId)}
+                    onReorderTiles={(tileIds) => handleReorderTiles(group.id, tileIds)}
+                    onAddSubGroup={() => handleAddSubGroup(group.id)}
+                    onEditSubGroup={(subGroupId) => handleEditSubGroup(group.id, subGroupId)}
+                    onDeleteSubGroup={(subGroupId) => handleDeleteSubGroup(group.id, subGroupId)}
+                    onSetSubGroupLink={(subGroupId) => handleSetSubGroupLink(group.id, subGroupId)}
+                    onAddTileToSubGroup={(subGroupId) => handleAddTileToSubGroup(group.id, subGroupId)}
+                    onReorderTilesInSubGroup={(subGroupId, tileIds) => handleReorderTilesInSubGroup(group.id, subGroupId, tileIds)}
+                    onReorderSubGroups={(subGroupIds) => handleReorderSubGroups(group.id, subGroupIds)}
+                    onMoveTile={(tileId, fromSubGroupId, toSubGroupId) => handleMoveTile(group.id, tileId, fromSubGroupId, toSubGroupId)}
+                  />
+                ))}
+            </div>
+          ))
         ) : (
           activeGroups
             .sort((a, b) => a.order - b.order)
@@ -361,6 +656,7 @@ function App() {
                 onAddSubGroup={() => handleAddSubGroup(group.id)}
                 onEditSubGroup={(subGroupId) => handleEditSubGroup(group.id, subGroupId)}
                 onDeleteSubGroup={(subGroupId) => handleDeleteSubGroup(group.id, subGroupId)}
+                onSetSubGroupLink={(subGroupId) => handleSetSubGroupLink(group.id, subGroupId)}
                 onAddTileToSubGroup={(subGroupId) => handleAddTileToSubGroup(group.id, subGroupId)}
                 onReorderTilesInSubGroup={(subGroupId, tileIds) => handleReorderTilesInSubGroup(group.id, subGroupId, tileIds)}
                 onReorderSubGroups={(subGroupIds) => handleReorderSubGroups(group.id, subGroupIds)}
@@ -368,6 +664,7 @@ function App() {
               />
             ))
         )}
+        </div>
       </div>
 
       <GroupModal

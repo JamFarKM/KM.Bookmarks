@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Tile as TileType } from '../types';
 import DropdownMenu, { MenuItem } from './DropdownMenu';
 import './Tile.css';
@@ -31,6 +31,32 @@ function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragE
   };
 
   const tileColor = tile.color || '#7aa2f7';
+  const tileColorDark = useMemo(() => {
+    const normalize = (value: string) => {
+      const hex = value.startsWith('#') ? value.slice(1) : value;
+      if (hex.length === 3) {
+        return hex.split('').map((c) => c + c).join('');
+      }
+      return hex;
+    };
+    const hex = normalize(tileColor);
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
+      return tileColor;
+    }
+    const base = {
+      r: parseInt(hex.slice(0, 2), 16),
+      g: parseInt(hex.slice(2, 4), 16),
+      b: parseInt(hex.slice(4, 6), 16),
+    };
+    const cool = { r: 40, g: 70, b: 130 };
+    const luminance = (0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b) / 255;
+    const mix = Math.min(0.3, 0.2 + Math.max(0, luminance - 0.5) * 0.4);
+    const r = Math.round(base.r * (1 - mix) + cool.r * mix);
+    const g = Math.round(base.g * (1 - mix) + cool.g * mix);
+    const b = Math.round(base.b * (1 - mix) + cool.b * mix);
+    return `rgb(${r}, ${g}, ${b})`;
+  }, [tileColor]);
+
 
   const menuItems: MenuItem[] = [];
   if (onEdit) {
@@ -60,9 +86,10 @@ function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragE
         onDragOver={onDragOver}
         onDrop={onDrop}
         onDragEnd={onDragEnd}
-        style={{
-          ['--tile-color' as any]: tileColor,
-        }}
+      style={{
+        ['--tile-color' as any]: tileColor,
+        ['--tile-color-dark' as any]: tileColorDark,
+      }}
       >
         <div className="tile-content">
           <div className="tile-title">{tile.title}</div>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { SubGroup as SubGroupType } from '../types';
 import Tile from './Tile';
 import DropdownMenu, { MenuItem } from './DropdownMenu';
@@ -40,6 +41,9 @@ function SubGroup({
   onSubGroupDragEnd,
   isSubGroupDragging,
 }: SubGroupProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -47,14 +51,22 @@ function SubGroup({
 
   const menuItems: MenuItem[] = [];
   if (onAddTile) {
-    menuItems.push({ label: 'Add Bookmark', icon: '➕', onClick: onAddTile });
+    menuItems.push({ label: 'Add Bookmark', onClick: onAddTile });
   }
   if (onEditSubGroup) {
-    menuItems.push({ label: 'Edit Sub-Group', icon: '✏️', onClick: onEditSubGroup });
+    menuItems.push({ label: 'Edit Sub-Group', onClick: onEditSubGroup });
   }
   if (onDeleteSubGroup) {
-    menuItems.push({ label: 'Delete Sub-Group', icon: '🗑️', onClick: onDeleteSubGroup, danger: true });
+    menuItems.push({ label: 'Delete Sub-Group', onClick: onDeleteSubGroup, danger: true });
   }
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    if (menuItems.length === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setMenuPosition({ top: e.clientY, left: e.clientX });
+    setMenuOpen(true);
+  };
 
   return (
     <div
@@ -64,13 +76,18 @@ function SubGroup({
       onDragOver={onSubGroupDragOver}
       onDrop={onSubGroupDrop}
       onDragEnd={onSubGroupDragEnd}
+      onContextMenu={handleContextMenu}
     >
       <div className="sub-group-header">
         <h3 className="sub-group-title">{subGroup.name}</h3>
         {menuItems.length > 0 && (
-          <div className="sub-group-actions">
-            <DropdownMenu items={menuItems} />
-          </div>
+          <DropdownMenu
+            items={menuItems}
+            isOpen={menuOpen}
+            onOpenChange={setMenuOpen}
+            position={menuPosition}
+            hideTrigger
+          />
         )}
       </div>
       <div className="sub-group-tiles">

@@ -11,79 +11,88 @@ export interface MenuItem {
 
 interface DropdownMenuProps {
   items: MenuItem[];
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+  position?: { top: number; left: number };
+  hideTrigger?: boolean;
 }
 
-function DropdownMenu({ items }: DropdownMenuProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+function DropdownMenu({ items, isOpen, onOpenChange, position, hideTrigger }: DropdownMenuProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [internalPosition, setInternalPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const isControlled = typeof isOpen === 'boolean';
+  const menuOpen = isControlled ? isOpen : internalOpen;
+  const setMenuOpen = isControlled ? onOpenChange || (() => {}) : setInternalOpen;
+  const menuPosition = position || internalPosition;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
         menuRef.current &&
         !menuRef.current.contains(event.target as Node) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(event.target as Node)
+        (!triggerRef.current || !triggerRef.current.contains(event.target as Node))
       ) {
-        setIsOpen(false);
+        setMenuOpen(false);
       }
     }
 
-    if (isOpen) {
+    if (menuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isOpen]);
+  }, [menuOpen, setMenuOpen]);
 
   useEffect(() => {
-    if (isOpen && triggerRef.current) {
+    if (menuOpen && triggerRef.current && !position) {
       const rect = triggerRef.current.getBoundingClientRect();
-      setPosition({
+      setInternalPosition({
         top: rect.bottom + 4,
         left: rect.right - 160, // 160px is min-width of dropdown
       });
     }
-  }, [isOpen]);
+  }, [menuOpen, position]);
 
   const handleToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsOpen(!isOpen);
+    setMenuOpen(!menuOpen);
   };
 
   const handleItemClick = (item: MenuItem) => (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     item.onClick();
-    setIsOpen(false);
+    setMenuOpen(false);
   };
 
   return (
     <>
-      <div className="dropdown-menu">
-        <button
-          ref={triggerRef}
-          className="dropdown-trigger"
-          onClick={handleToggle}
-          title="More options"
-        >
-          ⋮
-        </button>
-      </div>
-      {isOpen &&
+      {!hideTrigger && (
+        <div className="dropdown-menu">
+          <button
+            ref={triggerRef}
+            className="dropdown-trigger"
+            onClick={handleToggle}
+            title="More options"
+          >
+            ...
+          </button>
+        </div>
+      )}
+      {menuOpen &&
         createPortal(
           <div
             ref={menuRef}
             className="dropdown-content dropdown-portal"
             style={{
               position: 'fixed',
-              top: `${position.top}px`,
-              left: `${position.left}px`,
+              top: `${menuPosition.top}px`,
+              left: `${menuPosition.left}px`,
             }}
           >
             {items.map((item, index) => (

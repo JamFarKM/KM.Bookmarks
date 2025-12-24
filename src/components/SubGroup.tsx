@@ -24,6 +24,7 @@ interface SubGroupProps {
   onSubGroupDrop?: (e: React.DragEvent) => void;
   onSubGroupDragEnd?: (e: React.DragEvent) => void;
   isSubGroupDragging?: boolean;
+  isDragDisabled?: boolean;
 }
 
 function SubGroup({
@@ -44,6 +45,7 @@ function SubGroup({
   onSubGroupDrop,
   onSubGroupDragEnd,
   isSubGroupDragging,
+  isDragDisabled,
 }: SubGroupProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
@@ -77,12 +79,12 @@ function SubGroup({
 
   return (
     <div
-      className={`sub-group ${isSubGroupDragging ? 'dragging' : ''}`}
-      draggable={true}
-      onDragStart={onSubGroupDragStart}
-      onDragOver={onSubGroupDragOver}
-      onDrop={onSubGroupDrop}
-      onDragEnd={onSubGroupDragEnd}
+      className={`sub-group ${isSubGroupDragging ? 'dragging' : ''} ${isDragDisabled ? 'drag-disabled' : ''}`}
+      draggable={!isDragDisabled}
+      onDragStart={isDragDisabled ? undefined : onSubGroupDragStart}
+      onDragOver={isDragDisabled ? undefined : onSubGroupDragOver}
+      onDrop={isDragDisabled ? undefined : onSubGroupDrop}
+      onDragEnd={isDragDisabled ? undefined : onSubGroupDragEnd}
       onContextMenu={handleContextMenu}
     >
       <div className="sub-group-header">
@@ -113,8 +115,8 @@ function SubGroup({
         {subGroup.tiles.length === 0 ? (
           <div
             className="empty-sub-group"
-            onDragOver={handleDragOver}
-            onDrop={onDropEmpty}
+            onDragOver={isDragDisabled ? undefined : handleDragOver}
+            onDrop={isDragDisabled ? undefined : onDropEmpty}
           >
             No bookmarks yet.
           </div>
@@ -127,11 +129,12 @@ function SubGroup({
                 tile={tile}
                 onEdit={onEditTile ? () => onEditTile(tile.id) : undefined}
                 onDelete={onDeleteTile ? () => onDeleteTile(tile.id) : undefined}
-                onDragStart={onDragStart ? onDragStart(tile.id) : undefined}
-                onDragOver={handleDragOver}
-                onDrop={onDrop ? onDrop(tile.id) : undefined}
-                onDragEnd={onDragEnd}
+                onDragStart={isDragDisabled ? undefined : onDragStart ? onDragStart(tile.id) : undefined}
+                onDragOver={isDragDisabled ? undefined : handleDragOver}
+                onDrop={isDragDisabled ? undefined : onDrop ? onDrop(tile.id) : undefined}
+                onDragEnd={isDragDisabled ? undefined : onDragEnd}
                 isDragging={isDragging === tile.id}
+                isDragDisabled={isDragDisabled}
               />
             ))
         )}

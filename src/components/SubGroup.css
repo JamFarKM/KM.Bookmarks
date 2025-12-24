@@ -31,6 +31,10 @@
   cursor: grabbing;
 }
 
+.sub-group.drag-disabled {
+  opacity: 0.96;
+}
+
 .sub-group-header {
   display: flex;
   justify-content: space-between;

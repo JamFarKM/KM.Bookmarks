@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import { BookmarkData, BookmarkNode, Group, SubGroup, Tile } from './types';
 import {
   loadData,
@@ -35,6 +35,8 @@ import GroupModal from './components/GroupModal';
 import SubGroupModal from './components/SubGroupModal';
 import TabBar from './components/TabBar';
 import BookmarkImportModal from './components/BookmarkImportModal';
+import AddCurrentTabModal from './components/AddCurrentTabModal';
+import ShortcutsModal from './components/ShortcutsModal';
 import './App.css';
 
 function App() {
@@ -43,6 +45,8 @@ function App() {
   const [searchInputValue, setSearchInputValue] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const hasFocusedSearchRef = useRef(false);
+  const shouldFocusSearchRef = useRef(false);
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const saved = window.localStorage.getItem('bookmarkTilesTheme');
     return saved === 'dark';
@@ -83,6 +87,9 @@ function App() {
     mode: 'add',
   });
   const [bookmarkImportModalOpen, setBookmarkImportModalOpen] = useState(false);
+  const [addCurrentTabModalOpen, setAddCurrentTabModalOpen] = useState(false);
+  const [addCurrentTabInfo, setAddCurrentTabInfo] = useState<{ title: string; url: string } | null>(null);
+  const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
 
   const refreshData = async () => {
     const loadedData = await loadData();
@@ -94,35 +101,78 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    shouldFocusSearchRef.current = params.get('focus') === '1';
+    if (params.get('shortcuts') === '1') {
+      setShortcutsModalOpen(true);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (hasFocusedSearchRef.current) return;
+    const input = searchInputRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+    hasFocusedSearchRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!shouldFocusSearchRef.current) return;
+    const input = searchInputRef.current;
+    if (!input) return;
+    let attempts = 0;
+    const interval = window.setInterval(() => {
+      attempts += 1;
+      input.focus();
+      input.select();
+      if (document.activeElement === input || attempts >= 10) {
+        window.clearInterval(interval);
+      }
+    }, 120);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
     document.body.classList.toggle('theme-dark', isDarkMode);
     window.localStorage.setItem('bookmarkTilesTheme', isDarkMode ? 'dark' : 'light');
   }, [isDarkMode]);
 
   useEffect(() => {
-    const shouldFocus = window.localStorage.getItem('focusSearchOnLoad') === 'true';
-    if (!shouldFocus) return;
-
-    const timer = window.setTimeout(() => {
-      searchInputRef.current?.focus();
-      searchInputRef.current?.select();
-      window.localStorage.removeItem('focusSearchOnLoad');
-    }, 50);
-
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (event.key !== 'F' || !event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) {
-        return;
+      if (event.key === 'V' && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        if (!chrome?.tabs?.query) {
+          return;
+        }
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          const tab = tabs[0];
+          if (!tab?.url) return;
+          setAddCurrentTabInfo({
+            title: tab.title || tab.url,
+            url: tab.url,
+          });
+          setAddCurrentTabModalOpen(true);
+        });
       }
-      event.preventDefault();
-      window.localStorage.setItem('focusSearchOnLoad', 'true');
-      window.open(window.location.href, '_blank', 'noopener');
     };
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
+  useEffect(() => {
+    if (!chrome?.runtime?.onMessage) return;
+    const listener = (message: any) => {
+      if (message?.type !== 'open-add-current-tab') return;
+      setAddCurrentTabInfo({
+        title: message.tab?.title || '',
+        url: message.tab?.url || '',
+      });
+      setAddCurrentTabModalOpen(true);
+    };
+    chrome.runtime.onMessage.addListener(listener);
+    return () => chrome.runtime.onMessage.removeListener(listener);
   }, []);
 
   useEffect(() => {
@@ -527,6 +577,21 @@ function App() {
     await refreshData();
   };
 
+  const handleAddCurrentTabBookmark = async (
+    _tabId: string,
+    groupId: string,
+    subGroupId: string | null,
+    info: { title: string; url: string }
+  ) => {
+    if (!groupId || !info.url) return;
+    if (subGroupId) {
+      await addTileToSubGroup(groupId, subGroupId, info.title, info.url);
+    } else {
+      await addTile(groupId, info.title, info.url);
+    }
+    await refreshData();
+  };
+
   // Tab handlers
   const handleTabClick = async (tabId: string) => {
     await setActiveTab(tabId);
@@ -751,10 +816,6 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [searchQuery, searchSignature]);
 
-  if (loading) {
-    return <div className="loading">Loading...</div>;
-  }
-
   return (
     <div className="app">
       <TabBar
@@ -788,7 +849,9 @@ function App() {
           />
         </div>
         <div className={`app-results ${searchAnimate || tabAnimate ? 'results-fade' : ''}`}>
-        {!hasAnyGroups ? (
+        {loading ? (
+          <div className="loading-inline">Loading...</div>
+        ) : !hasAnyGroups ? (
           <div style={{ textAlign: 'center', color: 'white', fontSize: '18px', marginTop: '60px' }}>
             No groups yet. Click "Add Group" to get started!
           </div>
@@ -824,6 +887,7 @@ function App() {
                       handleMoveTileAcrossGroups(fromGroupId, toGroupId, tileId, fromSubGroupId, toSubGroupId)}
                     onMoveSubGroupAcrossGroups={(fromGroupId, toGroupId, subGroupId) =>
                       handleMoveSubGroupAcrossGroups(fromGroupId, toGroupId, subGroupId)}
+                    isDragDisabled={normalizedQuery.length > 0}
                   />
                 ))}
             </div>
@@ -857,6 +921,7 @@ function App() {
                   handleMoveTileAcrossGroups(fromGroupId, toGroupId, tileId, fromSubGroupId, toSubGroupId)}
                 onMoveSubGroupAcrossGroups={(fromGroupId, toGroupId, subGroupId) =>
                   handleMoveSubGroupAcrossGroups(fromGroupId, toGroupId, subGroupId)}
+                isDragDisabled={normalizedQuery.length > 0}
               />
             ))
         )}
@@ -894,6 +959,19 @@ function App() {
         isOpen={bookmarkImportModalOpen}
         onClose={() => setBookmarkImportModalOpen(false)}
         onImport={handleImportFromChrome}
+      />
+
+      <AddCurrentTabModal
+        isOpen={addCurrentTabModalOpen}
+        onClose={() => setAddCurrentTabModalOpen(false)}
+        data={data}
+        activeTabId={data.activeTabId}
+        tabInfo={addCurrentTabInfo}
+        onAdd={handleAddCurrentTabBookmark}
+      />
+      <ShortcutsModal
+        isOpen={shortcutsModalOpen}
+        onClose={() => setShortcutsModalOpen(false)}
       />
     </div>
   );

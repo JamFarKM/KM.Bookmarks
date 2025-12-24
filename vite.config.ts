@@ -13,7 +13,8 @@ export default defineConfig({
           mkdirSync('dist/icons', { recursive: true });
         } catch (e) {}
         copyFileSync('manifest.json', 'dist/manifest.json');
-        console.log('✓ Copied manifest.json to dist/');
+        copyFileSync('src/background.js', 'dist/background.js');
+        console.log('Copied manifest.json to dist/');
       },
     },
   ],

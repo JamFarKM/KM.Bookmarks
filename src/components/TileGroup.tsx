@@ -33,6 +33,7 @@ interface TileGroupProps {
   ) => void;
   onMoveSubGroupAcrossGroups?: (fromGroupId: string, toGroupId: string, subGroupId: string) => void;
   onReorderSubGroups?: (subGroupIds: string[]) => void;
+  isDragDisabled?: boolean;
 }
 
 function TileGroup({
@@ -57,12 +58,17 @@ function TileGroup({
   onMoveTileAcrossGroups,
   onMoveSubGroupAcrossGroups,
   onReorderSubGroups,
+  isDragDisabled,
 }: TileGroupProps) {
   const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
   const [draggedFromSubGroupId, setDraggedFromSubGroupId] = useState<string | null>(null);
   const [draggedSubGroupId, setDraggedSubGroupId] = useState<string | null>(null);
 
   const handleDragStart = (tileId: string, subGroupId?: string) => (e: React.DragEvent) => {
+    if (isDragDisabled) {
+      e.preventDefault();
+      return;
+    }
     setDraggedTileId(tileId);
     setDraggedFromSubGroupId(subGroupId || null);
     e.dataTransfer.setData('application/json', JSON.stringify({
@@ -75,6 +81,7 @@ function TileGroup({
   };
 
   const handleDragOver = (e: React.DragEvent) => {
+    if (isDragDisabled) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
   };
@@ -91,6 +98,7 @@ function TileGroup({
   };
 
   const handleDrop = (targetTileId: string, targetSubGroupId?: string) => async (e: React.DragEvent) => {
+    if (isDragDisabled) return;
     e.preventDefault();
     const payload = getDragPayload(e);
     const effectiveTileId = draggedTileId || payload?.tileId;
@@ -190,6 +198,7 @@ function TileGroup({
   };
 
   const handleUngroupedDrop = async (e: React.DragEvent) => {
+    if (isDragDisabled) return;
     e.preventDefault();
     const payload = getDragPayload(e);
     const effectiveTileId = draggedTileId || payload?.tileId;
@@ -220,6 +229,7 @@ function TileGroup({
   };
 
   const handleGroupDrop = (e: React.DragEvent) => {
+    if (isDragDisabled) return;
     const payload = getDragPayload(e);
     if (payload?.type !== 'subgroup') return;
     const fromGroupId = payload.fromGroupId as string | undefined;
@@ -229,6 +239,7 @@ function TileGroup({
   };
 
   const handleEmptySubGroupDrop = (subGroupId: string) => async (e: React.DragEvent) => {
+    if (isDragDisabled) return;
     e.preventDefault();
     e.stopPropagation();
     if (!draggedTileId || !onMoveTile) return;
@@ -245,6 +256,10 @@ function TileGroup({
 
   // Sub-group drag handlers - these return functions that can be used as event handlers
   const createSubGroupDragStart = (subGroupId: string) => (e: React.DragEvent) => {
+    if (isDragDisabled) {
+      e.preventDefault();
+      return;
+    }
     setDraggedSubGroupId(subGroupId);
     e.dataTransfer.setData('application/json', JSON.stringify({
       type: 'subgroup',
@@ -256,12 +271,14 @@ function TileGroup({
   };
 
   const createSubGroupDragOver = () => (e: React.DragEvent) => {
+    if (isDragDisabled) return;
     e.preventDefault();
     e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
   };
 
   const createSubGroupDrop = (targetSubGroupId: string) => (e: React.DragEvent) => {
+    if (isDragDisabled) return;
     e.preventDefault();
     e.stopPropagation();
     if (!draggedSubGroupId || draggedSubGroupId === targetSubGroupId || !onReorderSubGroups) return;
@@ -301,7 +318,7 @@ function TileGroup({
   }
 
   return (
-    <div className="tile-group" onDragOver={handleDragOver} onDrop={handleGroupDrop}>
+    <div className="tile-group" onDragOver={isDragDisabled ? undefined : handleDragOver} onDrop={isDragDisabled ? undefined : handleGroupDrop}>
       <div className="tile-group-header">
         <h2 className="tile-group-title">{group.name}</h2>
         {menuItems.length > 0 && (
@@ -318,6 +335,7 @@ function TileGroup({
             .sort((a, b) => a.order - b.order)
             .map((subGroup) => {
               const handleSubGroupDrop = (e: React.DragEvent) => {
+                if (isDragDisabled) return;
                 e.preventDefault();
                 e.stopPropagation();
                 const payload = getDragPayload(e);
@@ -345,6 +363,7 @@ function TileGroup({
               };
 
               const handleSubGroupDragOver = (e: React.DragEvent) => {
+                if (isDragDisabled) return;
                 e.preventDefault();
                 e.stopPropagation();
                 e.dataTransfer.dropEffect = 'move';
@@ -377,6 +396,7 @@ function TileGroup({
                       onSubGroupDrop={createSubGroupDrop(subGroup.id)}
                       onSubGroupDragEnd={handleSubGroupDragEnd}
                       isSubGroupDragging={draggedSubGroupId === subGroup.id}
+                      isDragDisabled={isDragDisabled}
                     />
                   </div>
                 </div>
@@ -392,8 +412,8 @@ function TileGroup({
         >
           <div
             className="tile-grid"
-            onDragOver={handleDragOver}
-            onDrop={handleUngroupedDrop}
+            onDragOver={isDragDisabled ? undefined : handleDragOver}
+            onDrop={isDragDisabled ? undefined : handleUngroupedDrop}
           >
             {group.tiles
               .sort((a, b) => a.order - b.order)
@@ -408,6 +428,7 @@ function TileGroup({
                   onDrop={handleDrop(tile.id)}
                   onDragEnd={handleDragEnd}
                   isDragging={draggedTileId === tile.id}
+                  isDragDisabled={isDragDisabled}
                 />
               ))}
           </div>

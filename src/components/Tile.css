@@ -35,6 +35,10 @@ body.theme-dark .tile {
   cursor: grabbing;
 }
 
+.tile.drag-disabled {
+  opacity: 0.92;
+}
+
 .tile-content {
   flex: 1;
   min-width: 0;

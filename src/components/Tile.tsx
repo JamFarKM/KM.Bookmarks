@@ -12,9 +12,10 @@ interface TileProps {
   onDrop?: (e: React.DragEvent) => void;
   onDragEnd?: (e: React.DragEvent) => void;
   isDragging?: boolean;
+  isDragDisabled?: boolean;
 }
 
-function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragEnd, isDragging }: TileProps) {
+function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragEnd, isDragging, isDragDisabled }: TileProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
@@ -26,6 +27,10 @@ function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragE
   };
 
   const handleDragStart = (e: React.DragEvent) => {
+    if (isDragDisabled) {
+      e.preventDefault();
+      return;
+    }
     e.stopPropagation();
     onDragStart?.(e);
   };
@@ -78,14 +83,14 @@ function Tile({ tile, onEdit, onDelete, onDragStart, onDragOver, onDrop, onDragE
     <>
       <a
         href={tile.url}
-        className={`tile ${isDragging ? 'dragging' : ''}`}
+        className={`tile ${isDragging ? 'dragging' : ''} ${isDragDisabled ? 'drag-disabled' : ''}`}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
-        draggable
+        draggable={!isDragDisabled}
         onDragStart={handleDragStart}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
-        onDragEnd={onDragEnd}
+        onDragOver={isDragDisabled ? undefined : onDragOver}
+        onDrop={isDragDisabled ? undefined : onDrop}
+        onDragEnd={isDragDisabled ? undefined : onDragEnd}
       style={{
         ['--tile-color' as any]: tileColor,
         ['--tile-color-dark' as any]: tileColorDark,

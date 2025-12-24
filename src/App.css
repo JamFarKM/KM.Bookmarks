@@ -75,3 +75,12 @@
   color: var(--text-primary);
   font-size: 24px;
 }
+
+.loading-inline {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+  color: var(--text-primary);
+  font-size: 18px;
+}

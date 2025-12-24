@@ -8,6 +8,28 @@
   },
   "permissions": [
     "storage",
-    "bookmarks"
-  ]
+    "bookmarks",
+    "tabs",
+    "contextMenus"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "open-new-tab-focus-search": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+F"
+      },
+      "description": "Open a new tab and focus search"
+    },
+    "open-add-current-tab": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+V"
+      },
+      "description": "Add current tab as bookmark"
+    }
+  },
+  "action": {
+    "default_title": "Bookmark Current Tab"
+  }
 }

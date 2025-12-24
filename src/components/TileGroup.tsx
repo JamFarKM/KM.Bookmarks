@@ -169,6 +169,17 @@ function TileGroup({
     setDraggedFromSubGroupId(null);
   };
 
+  const handleEmptySubGroupDrop = (subGroupId: string) => async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!draggedTileId || !onMoveTile) return;
+    if (draggedFromSubGroupId === subGroupId) return;
+
+    await onMoveTile(draggedTileId, draggedFromSubGroupId, subGroupId);
+    setDraggedTileId(null);
+    setDraggedFromSubGroupId(null);
+  };
+
   const handleSubGroupDragEnd = () => {
     setDraggedSubGroupId(null);
   };
@@ -275,10 +286,11 @@ function TileGroup({
                     onDeleteSubGroup={onDeleteSubGroup ? () => onDeleteSubGroup(subGroup.id) : undefined}
                     onSetTitleLink={onSetSubGroupLink ? () => onSetSubGroupLink(subGroup.id) : undefined}
                     onReorderTiles={onReorderTilesInSubGroup ? (tileIds) => onReorderTilesInSubGroup(subGroup.id, tileIds) : undefined}
-                      onDragStart={(tileId) => handleDragStart(tileId, subGroup.id)}
-                      onDrop={(targetTileId) => handleDrop(targetTileId, subGroup.id)}
-                      onDragEnd={handleDragEnd}
-                      isDragging={draggedTileId}
+                    onDragStart={(tileId) => handleDragStart(tileId, subGroup.id)}
+                    onDrop={(targetTileId) => handleDrop(targetTileId, subGroup.id)}
+                    onDropEmpty={handleEmptySubGroupDrop(subGroup.id)}
+                    onDragEnd={handleDragEnd}
+                    isDragging={draggedTileId}
                       onSubGroupDragStart={createSubGroupDragStart(subGroup.id)}
                       onSubGroupDragOver={createSubGroupDragOver()}
                       onSubGroupDrop={createSubGroupDrop(subGroup.id)}
@@ -293,7 +305,7 @@ function TileGroup({
       )}
 
       {/* Render ungrouped tiles */}
-      {(group.tiles.length > 0 || (group.subGroups && group.subGroups.length > 0)) && (
+      {group.tiles.length > 0 && (
         <div
           className={`ungrouped-tiles-section ${group.subGroups && group.subGroups.length > 0 ? 'ungrouped-tiles-padded' : ''}`}
         >
@@ -302,25 +314,21 @@ function TileGroup({
             onDragOver={handleDragOver}
             onDrop={handleUngroupedDrop}
           >
-            {group.tiles.length === 0 && draggedFromSubGroupId ? (
-              <div className="ungrouped-drop-target">Drop bookmarks here</div>
-            ) : (
-              group.tiles
-                .sort((a, b) => a.order - b.order)
-                .map((tile) => (
-                  <Tile
-                    key={tile.id}
-                    tile={tile}
-                    onEdit={onEditTile ? () => onEditTile(tile.id) : undefined}
-                    onDelete={onDeleteTile ? () => onDeleteTile(tile.id) : undefined}
-                    onDragStart={handleDragStart(tile.id)}
-                    onDragOver={handleDragOver}
-                    onDrop={handleDrop(tile.id)}
-                    onDragEnd={handleDragEnd}
-                    isDragging={draggedTileId === tile.id}
-                  />
-                ))
-            )}
+            {group.tiles
+              .sort((a, b) => a.order - b.order)
+              .map((tile) => (
+                <Tile
+                  key={tile.id}
+                  tile={tile}
+                  onEdit={onEditTile ? () => onEditTile(tile.id) : undefined}
+                  onDelete={onDeleteTile ? () => onDeleteTile(tile.id) : undefined}
+                  onDragStart={handleDragStart(tile.id)}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop(tile.id)}
+                  onDragEnd={handleDragEnd}
+                  isDragging={draggedTileId === tile.id}
+                />
+              ))}
           </div>
         </div>
       )}

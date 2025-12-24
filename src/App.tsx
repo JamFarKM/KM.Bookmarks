@@ -93,10 +93,31 @@ function App() {
   }, [isDarkMode]);
 
   useEffect(() => {
-    if (!loading) {
+    const shouldFocus = window.localStorage.getItem('focusSearchOnLoad') === 'true';
+    if (!shouldFocus) return;
+
+    const timer = window.setTimeout(() => {
       searchInputRef.current?.focus();
-    }
-  }, [loading]);
+      searchInputRef.current?.select();
+      window.localStorage.removeItem('focusSearchOnLoad');
+    }, 50);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.key !== 'F' || !event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) {
+        return;
+      }
+      event.preventDefault();
+      window.localStorage.setItem('focusSearchOnLoad', 'true');
+      window.open(window.location.href, '_blank', 'noopener');
+    };
+
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -590,6 +611,7 @@ function App() {
       <div className="app-content">
         <div className="search-bar">
           <input
+            id="search"
             type="search"
             placeholder="Search bookmarks or sub-groups..."
             value={searchInputValue}
@@ -597,6 +619,7 @@ function App() {
             className="search-input"
             aria-label="Search bookmarks and sub-groups"
             ref={searchInputRef}
+            autoFocus
           />
         </div>
         <div className={`app-results ${searchAnimate || tabAnimate ? 'results-fade' : ''}`}>

@@ -16,6 +16,7 @@ interface SubGroupProps {
   onReorderTiles?: (tileIds: string[]) => void;
   onDragStart?: (tileId: string) => (e: React.DragEvent) => void;
   onDrop?: (targetTileId: string) => (e: React.DragEvent) => void;
+  onDropEmpty?: (e: React.DragEvent) => void;
   onDragEnd?: () => void;
   isDragging?: string | null;
   onSubGroupDragStart?: (e: React.DragEvent) => void;
@@ -35,6 +36,7 @@ function SubGroup({
   onSetTitleLink,
   onDragStart,
   onDrop,
+  onDropEmpty,
   onDragEnd,
   isDragging,
   onSubGroupDragStart,
@@ -58,11 +60,11 @@ function SubGroup({
   if (onEditSubGroup) {
     menuItems.push({ label: 'Edit Sub-Group', onClick: onEditSubGroup });
   }
-  if (onDeleteSubGroup) {
-    menuItems.push({ label: 'Delete Sub-Group', onClick: onDeleteSubGroup, danger: true });
-  }
   if (onSetTitleLink) {
     menuItems.push({ label: 'Set Title Link', onClick: onSetTitleLink });
+  }
+  if (onDeleteSubGroup) {
+    menuItems.push({ label: 'Delete Sub-Group', onClick: onDeleteSubGroup, danger: true });
   }
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -109,7 +111,13 @@ function SubGroup({
       </div>
       <div className="sub-group-tiles">
         {subGroup.tiles.length === 0 ? (
-          <div className="empty-sub-group">No bookmarks yet.</div>
+          <div
+            className="empty-sub-group"
+            onDragOver={handleDragOver}
+            onDrop={onDropEmpty}
+          >
+            No bookmarks yet.
+          </div>
         ) : (
           subGroup.tiles
             .sort((a, b) => a.order - b.order)

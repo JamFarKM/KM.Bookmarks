@@ -24,6 +24,14 @@ interface TileGroupProps {
   onAddTileToSubGroup?: (subGroupId: string) => void;
   onReorderTilesInSubGroup?: (subGroupId: string, tileIds: string[]) => void;
   onMoveTile?: (tileId: string, fromSubGroupId: string | null, toSubGroupId: string | null) => void;
+  onMoveTileAcrossGroups?: (
+    fromGroupId: string,
+    toGroupId: string,
+    tileId: string,
+    fromSubGroupId: string | null,
+    toSubGroupId: string | null
+  ) => void;
+  onMoveSubGroupAcrossGroups?: (fromGroupId: string, toGroupId: string, subGroupId: string) => void;
   onReorderSubGroups?: (subGroupIds: string[]) => void;
 }
 
@@ -46,6 +54,8 @@ function TileGroup({
   onAddTileToSubGroup,
   onReorderTilesInSubGroup,
   onMoveTile,
+  onMoveTileAcrossGroups,
+  onMoveSubGroupAcrossGroups,
   onReorderSubGroups,
 }: TileGroupProps) {
   const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
@@ -55,6 +65,12 @@ function TileGroup({
   const handleDragStart = (tileId: string, subGroupId?: string) => (e: React.DragEvent) => {
     setDraggedTileId(tileId);
     setDraggedFromSubGroupId(subGroupId || null);
+    e.dataTransfer.setData('application/json', JSON.stringify({
+      type: 'tile',
+      tileId,
+      fromGroupId: group.id,
+      fromSubGroupId: subGroupId || null,
+    }));
     e.dataTransfer.effectAllowed = 'move';
   };
 
@@ -63,16 +79,32 @@ function TileGroup({
     e.dataTransfer.dropEffect = 'move';
   };
 
+  const getDragPayload = (e: React.DragEvent) => {
+    try {
+      const raw = e.dataTransfer.getData('application/json');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed;
+    } catch {
+      return null;
+    }
+  };
+
   const handleDrop = (targetTileId: string, targetSubGroupId?: string) => async (e: React.DragEvent) => {
     e.preventDefault();
-    if (!draggedTileId || draggedTileId === targetTileId) {
+    const payload = getDragPayload(e);
+    const effectiveTileId = draggedTileId || payload?.tileId;
+    const effectiveFromSubGroupId = draggedFromSubGroupId ?? payload?.fromSubGroupId ?? null;
+    const effectiveFromGroupId = payload?.fromGroupId as string | undefined;
+
+    if (!effectiveTileId || effectiveTileId === targetTileId) {
       setDraggedTileId(null);
       setDraggedFromSubGroupId(null);
       return;
     }
 
     const targetSubGroupIdNormalized = targetSubGroupId || null;
-    const draggedFromSubGroupIdNormalized = draggedFromSubGroupId;
+    const draggedFromSubGroupIdNormalized = effectiveFromSubGroupId;
 
     // If dragging within the same container, reorder
     if (draggedFromSubGroupIdNormalized === targetSubGroupIdNormalized) {
@@ -85,7 +117,7 @@ function TileGroup({
         }
 
         const sortedTiles = [...subGroup.tiles].sort((a, b) => a.order - b.order);
-        const draggedIndex = sortedTiles.findIndex((t) => t.id === draggedTileId);
+        const draggedIndex = sortedTiles.findIndex((t) => t.id === effectiveTileId);
         const targetIndex = sortedTiles.findIndex((t) => t.id === targetTileId);
 
         if (draggedIndex === -1 || targetIndex === -1) {
@@ -101,7 +133,7 @@ function TileGroup({
         onReorderTilesInSubGroup(targetSubGroupIdNormalized, newTiles.map((t) => t.id));
       } else if (!targetSubGroupIdNormalized && onReorderTiles) {
         const sortedTiles = [...group.tiles].sort((a, b) => a.order - b.order);
-        const draggedIndex = sortedTiles.findIndex((t) => t.id === draggedTileId);
+        const draggedIndex = sortedTiles.findIndex((t) => t.id === effectiveTileId);
         const targetIndex = sortedTiles.findIndex((t) => t.id === targetTileId);
 
         if (draggedIndex === -1 || targetIndex === -1) {
@@ -123,21 +155,33 @@ function TileGroup({
         const targetIndex = sortedTiles.findIndex((t) => t.id === targetTileId);
         const newTileIds = sortedTiles.map((t) => t.id);
         const insertIndex = targetIndex === -1 ? newTileIds.length : targetIndex;
-        newTileIds.splice(insertIndex, 0, draggedTileId);
+        newTileIds.splice(insertIndex, 0, effectiveTileId);
 
-        await onMoveTile(draggedTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
+        if (effectiveFromGroupId && effectiveFromGroupId !== group.id && onMoveTileAcrossGroups) {
+          await onMoveTileAcrossGroups(effectiveFromGroupId, group.id, effectiveTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
+        } else {
+          await onMoveTile(effectiveTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
+        }
         await onReorderTilesInSubGroup(targetSubGroupIdNormalized, newTileIds);
       } else if (!targetSubGroupIdNormalized && onReorderTiles) {
         const sortedTiles = [...group.tiles].sort((a, b) => a.order - b.order);
         const targetIndex = sortedTiles.findIndex((t) => t.id === targetTileId);
         const newTileIds = sortedTiles.map((t) => t.id);
         const insertIndex = targetIndex === -1 ? newTileIds.length : targetIndex;
-        newTileIds.splice(insertIndex, 0, draggedTileId);
+        newTileIds.splice(insertIndex, 0, effectiveTileId);
 
-        await onMoveTile(draggedTileId, draggedFromSubGroupIdNormalized, null);
+        if (effectiveFromGroupId && effectiveFromGroupId !== group.id && onMoveTileAcrossGroups) {
+          await onMoveTileAcrossGroups(effectiveFromGroupId, group.id, effectiveTileId, draggedFromSubGroupIdNormalized, null);
+        } else {
+          await onMoveTile(effectiveTileId, draggedFromSubGroupIdNormalized, null);
+        }
         await onReorderTiles(newTileIds);
       } else {
-        await onMoveTile(draggedTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
+        if (effectiveFromGroupId && effectiveFromGroupId !== group.id && onMoveTileAcrossGroups) {
+          await onMoveTileAcrossGroups(effectiveFromGroupId, group.id, effectiveTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
+        } else {
+          await onMoveTile(effectiveTileId, draggedFromSubGroupIdNormalized, targetSubGroupIdNormalized);
+        }
       }
     }
 
@@ -147,16 +191,22 @@ function TileGroup({
 
   const handleUngroupedDrop = async (e: React.DragEvent) => {
     e.preventDefault();
-    if (!draggedTileId) return;
+    const payload = getDragPayload(e);
+    const effectiveTileId = draggedTileId || payload?.tileId;
+    const effectiveFromSubGroupId = draggedFromSubGroupId ?? payload?.fromSubGroupId ?? null;
+    const effectiveFromGroupId = payload?.fromGroupId as string | undefined;
+    if (!effectiveTileId) return;
 
-    if (draggedFromSubGroupId) {
-      if (onMoveTile) {
-        await onMoveTile(draggedTileId, draggedFromSubGroupId, null);
+    if (effectiveFromSubGroupId) {
+      if (effectiveFromGroupId && effectiveFromGroupId !== group.id && onMoveTileAcrossGroups) {
+        await onMoveTileAcrossGroups(effectiveFromGroupId, group.id, effectiveTileId, effectiveFromSubGroupId, null);
+      } else if (onMoveTile) {
+        await onMoveTile(effectiveTileId, effectiveFromSubGroupId, null);
       }
     } else if (onReorderTiles) {
       const sortedTiles = [...group.tiles].sort((a, b) => a.order - b.order);
-      const remaining = sortedTiles.filter((t) => t.id !== draggedTileId);
-      remaining.push({ id: draggedTileId } as any);
+      const remaining = sortedTiles.filter((t) => t.id !== effectiveTileId);
+      remaining.push({ id: effectiveTileId } as any);
       onReorderTiles(remaining.map((t) => t.id));
     }
 
@@ -167,6 +217,15 @@ function TileGroup({
   const handleDragEnd = () => {
     setDraggedTileId(null);
     setDraggedFromSubGroupId(null);
+  };
+
+  const handleGroupDrop = (e: React.DragEvent) => {
+    const payload = getDragPayload(e);
+    if (payload?.type !== 'subgroup') return;
+    const fromGroupId = payload.fromGroupId as string | undefined;
+    const subGroupId = payload.subGroupId as string | undefined;
+    if (!fromGroupId || !subGroupId || fromGroupId === group.id || !onMoveSubGroupAcrossGroups) return;
+    onMoveSubGroupAcrossGroups(fromGroupId, group.id, subGroupId);
   };
 
   const handleEmptySubGroupDrop = (subGroupId: string) => async (e: React.DragEvent) => {
@@ -187,6 +246,11 @@ function TileGroup({
   // Sub-group drag handlers - these return functions that can be used as event handlers
   const createSubGroupDragStart = (subGroupId: string) => (e: React.DragEvent) => {
     setDraggedSubGroupId(subGroupId);
+    e.dataTransfer.setData('application/json', JSON.stringify({
+      type: 'subgroup',
+      subGroupId,
+      fromGroupId: group.id,
+    }));
     e.dataTransfer.effectAllowed = 'move';
     e.stopPropagation();
   };
@@ -237,7 +301,7 @@ function TileGroup({
   }
 
   return (
-    <div className="tile-group">
+    <div className="tile-group" onDragOver={handleDragOver} onDrop={handleGroupDrop}>
       <div className="tile-group-header">
         <h2 className="tile-group-title">{group.name}</h2>
         {menuItems.length > 0 && (
@@ -256,8 +320,25 @@ function TileGroup({
               const handleSubGroupDrop = (e: React.DragEvent) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (draggedTileId && draggedFromSubGroupId !== subGroup.id && onMoveTile) {
-                  onMoveTile(draggedTileId, draggedFromSubGroupId, subGroup.id);
+                const payload = getDragPayload(e);
+                if (payload?.type === 'subgroup' && onMoveSubGroupAcrossGroups) {
+                  const fromGroupId = payload.fromGroupId as string | undefined;
+                  const subGroupId = payload.subGroupId as string | undefined;
+                  if (fromGroupId && subGroupId && fromGroupId !== group.id) {
+                    onMoveSubGroupAcrossGroups(fromGroupId, group.id, subGroupId);
+                  }
+                  return;
+                }
+
+                const effectiveTileId = draggedTileId || payload?.tileId;
+                const effectiveFromSubGroupId = draggedFromSubGroupId ?? payload?.fromSubGroupId ?? null;
+                const effectiveFromGroupId = payload?.fromGroupId as string | undefined;
+                if (effectiveTileId && effectiveFromSubGroupId !== subGroup.id && onMoveTile) {
+                  if (effectiveFromGroupId && effectiveFromGroupId !== group.id && onMoveTileAcrossGroups) {
+                    onMoveTileAcrossGroups(effectiveFromGroupId, group.id, effectiveTileId, effectiveFromSubGroupId, subGroup.id);
+                  } else {
+                    onMoveTile(effectiveTileId, effectiveFromSubGroupId, subGroup.id);
+                  }
                   setDraggedTileId(null);
                   setDraggedFromSubGroupId(null);
                 }

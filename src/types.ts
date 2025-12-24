@@ -14,6 +14,13 @@ export interface SubGroup {
   tiles: Tile[];
 }
 
+export interface BookmarkNode {
+  id: string;
+  title: string;
+  url?: string;
+  children?: BookmarkNode[];
+}
+
 export interface Group {
   id: string;
   name: string;

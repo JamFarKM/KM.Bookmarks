@@ -560,6 +560,45 @@ export async function moveTile(
   await saveData(data);
 }
 
+// Helper: Move a sub-group between groups
+export async function moveSubGroup(
+  fromGroupId: string,
+  toGroupId: string,
+  subGroupId: string
+): Promise<void> {
+  const data = await loadData();
+
+  let fromGroup: Group | undefined;
+  let toGroup: Group | undefined;
+
+  for (const tab of data.tabs) {
+    if (!fromGroup) {
+      fromGroup = tab.groups.find((g) => g.id === fromGroupId);
+    }
+    if (!toGroup) {
+      toGroup = tab.groups.find((g) => g.id === toGroupId);
+    }
+    if (fromGroup && toGroup) break;
+  }
+
+  if (!fromGroup || !toGroup) throw new Error('Group not found');
+
+  const fromSubGroups = fromGroup.subGroups || [];
+  const subGroupIndex = fromSubGroups.findIndex((sg) => sg.id === subGroupId);
+  if (subGroupIndex === -1) throw new Error('SubGroup not found');
+
+  const [subGroup] = fromSubGroups.splice(subGroupIndex, 1);
+  fromGroup.subGroups = fromSubGroups.map((sg, index) => ({ ...sg, order: index }));
+
+  if (!toGroup.subGroups) {
+    toGroup.subGroups = [];
+  }
+  subGroup.order = toGroup.subGroups.length;
+  toGroup.subGroups.push(subGroup);
+
+  await saveData(data);
+}
+
 // Export all data as JSON
 export async function exportData(): Promise<string> {
   const data = await loadData();

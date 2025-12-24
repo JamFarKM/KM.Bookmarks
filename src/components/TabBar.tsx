@@ -12,6 +12,7 @@ interface TabBarProps {
   onDeleteTab: (tabId: string) => void;
   onAddGroup: () => void;
   onImport: () => void;
+  onImportChrome: () => void;
   onExport: () => void;
   isDarkMode: boolean;
   onToggleTheme: () => void;
@@ -27,6 +28,7 @@ const TabBar: React.FC<TabBarProps> = ({
   onDeleteTab,
   onAddGroup,
   onImport,
+  onImportChrome,
   onExport,
   isDarkMode,
   onToggleTheme,
@@ -149,9 +151,13 @@ const TabBar: React.FC<TabBarProps> = ({
         <button className="tab-bar-btn" onClick={onToggleTheme}>
           {isDarkMode ? 'Light mode' : 'Dark mode'}
         </button>
-        <button className="tab-bar-btn" onClick={onImport}>
-          Import
-        </button>
+        <DropdownMenu
+          items={[
+            { label: 'Import JSON', onClick: onImport },
+            { label: 'Import Chrome Bookmarks', onClick: onImportChrome },
+          ]}
+          triggerLabel="Import"
+        />
         <button className="tab-bar-btn" onClick={onExport}>
           Export
         </button>

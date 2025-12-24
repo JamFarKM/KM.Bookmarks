@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { BookmarkData } from './types';
+import { BookmarkData, BookmarkNode, Group, SubGroup, Tile } from './types';
 import {
   loadData,
+  saveData,
   addGroup,
   updateGroup,
   deleteGroup,
@@ -19,18 +20,21 @@ import {
   reorderTilesInSubGroup,
   reorderSubGroups,
   moveTile,
+  moveSubGroup,
   exportData,
   importData,
   addTab,
   updateTab,
   deleteTab,
   setActiveTab,
+  generateId,
 } from './storage';
 import TileGroup from './components/TileGroup';
 import TileModal from './components/TileModal';
 import GroupModal from './components/GroupModal';
 import SubGroupModal from './components/SubGroupModal';
 import TabBar from './components/TabBar';
+import BookmarkImportModal from './components/BookmarkImportModal';
 import './App.css';
 
 function App() {
@@ -73,10 +77,12 @@ function App() {
     groupId?: string;
     subGroupId?: string;
     initialName?: string;
+    initialColor?: string;
   }>({
     isOpen: false,
     mode: 'add',
   });
+  const [bookmarkImportModalOpen, setBookmarkImportModalOpen] = useState(false);
 
   const refreshData = async () => {
     const loadedData = await loadData();
@@ -273,7 +279,8 @@ function App() {
     const group = findGroupById(groupId);
     const subGroup = group?.subGroups?.find((sg) => sg.id === subGroupId);
     if (subGroup) {
-      setSubGroupModal({ isOpen: true, mode: 'edit', groupId, subGroupId, initialName: subGroup.name });
+      const initialColor = subGroup.tiles.find((tile) => tile.color)?.color || '#7aa2f7';
+      setSubGroupModal({ isOpen: true, mode: 'edit', groupId, subGroupId, initialName: subGroup.name, initialColor });
     }
   };
 
@@ -291,6 +298,40 @@ function App() {
     await refreshData();
   };
 
+  const handleSaveSubGroup = async (name: string, color?: string) => {
+    if (subGroupModal.mode === 'add' && subGroupModal.groupId) {
+      await addSubGroup(subGroupModal.groupId, name);
+      await refreshData();
+      return;
+    }
+
+    if (subGroupModal.mode === 'edit' && subGroupModal.groupId && subGroupModal.subGroupId) {
+      const loadedData = await loadData();
+      for (const tab of loadedData.tabs) {
+        const foundGroup = tab.groups.find((g) => g.id === subGroupModal.groupId);
+        const foundSubGroup = foundGroup?.subGroups?.find((sg) => sg.id === subGroupModal.subGroupId);
+        if (foundSubGroup) {
+          foundSubGroup.name = name;
+          if (typeof color !== 'undefined') {
+            const trimmed = color.trim();
+            const normalized = trimmed ? (trimmed.startsWith('#') ? trimmed : `#${trimmed}`) : '';
+            const colorValue =
+              normalized && /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test(normalized)
+                ? normalized
+                : undefined;
+            foundSubGroup.tiles = foundSubGroup.tiles.map((tile) => ({
+              ...tile,
+              color: colorValue,
+            }));
+          }
+          await saveData(loadedData);
+          await refreshData();
+          return;
+        }
+      }
+    }
+  };
+
   const handleDeleteSubGroup = async (groupId: string, subGroupId: string) => {
     if (confirm('Are you sure you want to delete this sub-group and all its bookmarks?')) {
       await deleteSubGroup(groupId, subGroupId);
@@ -298,14 +339,6 @@ function App() {
     }
   };
 
-  const handleSaveSubGroup = async (name: string) => {
-    if (subGroupModal.mode === 'add' && subGroupModal.groupId) {
-      await addSubGroup(subGroupModal.groupId, name);
-    } else if (subGroupModal.mode === 'edit' && subGroupModal.groupId && subGroupModal.subGroupId) {
-      await updateSubGroup(subGroupModal.groupId, subGroupModal.subGroupId, { name });
-    }
-    await refreshData();
-  };
 
   const handleAddTileToSubGroup = (groupId: string, subGroupId: string) => {
     setTileModal({ isOpen: true, mode: 'add', groupId, subGroupId });
@@ -323,6 +356,22 @@ function App() {
 
   const handleMoveTile = async (groupId: string, tileId: string, fromSubGroupId: string | null, toSubGroupId: string | null) => {
     await moveTile(groupId, groupId, tileId, fromSubGroupId || undefined, toSubGroupId || undefined);
+    await refreshData();
+  };
+
+  const handleMoveTileAcrossGroups = async (
+    fromGroupId: string,
+    toGroupId: string,
+    tileId: string,
+    fromSubGroupId: string | null,
+    toSubGroupId: string | null
+  ) => {
+    await moveTile(fromGroupId, toGroupId, tileId, fromSubGroupId || undefined, toSubGroupId || undefined);
+    await refreshData();
+  };
+
+  const handleMoveSubGroupAcrossGroups = async (fromGroupId: string, toGroupId: string, subGroupId: string) => {
+    await moveSubGroup(fromGroupId, toGroupId, subGroupId);
     await refreshData();
   };
 
@@ -361,6 +410,121 @@ function App() {
       }
     };
     input.click();
+  };
+
+  const handleOpenChromeImport = () => {
+    setBookmarkImportModalOpen(true);
+  };
+
+  const handleImportFromChrome = async (tree: BookmarkNode[], selectedIds: string[]) => {
+    if (!data.activeTabId) return;
+
+    const nodeMap = new Map<string, BookmarkNode>();
+    const parentMap = new Map<string, string | null>();
+
+    const walk = (nodes: BookmarkNode[], parentId: string | null) => {
+      nodes.forEach((node) => {
+        nodeMap.set(node.id, node);
+        parentMap.set(node.id, parentId);
+        if (node.children && node.children.length > 0) {
+          walk(node.children, node.id);
+        }
+      });
+    };
+
+    walk(tree, null);
+
+    const selectedSet = new Set(selectedIds);
+    const selectedTopLevel = selectedIds.filter((id) => {
+      let current = parentMap.get(id);
+      while (current) {
+        if (selectedSet.has(current)) return false;
+        current = parentMap.get(current);
+      }
+      return true;
+    });
+
+    const getLabel = (node: BookmarkNode) => {
+      const title = node.title?.trim();
+      if (title) return title;
+      if (node.url) return node.url;
+      return 'Untitled';
+    };
+
+    const makeTiles = (nodes: BookmarkNode[]): Tile[] =>
+      nodes
+        .filter((node) => Boolean(node.url))
+        .map((node, index) => ({
+          id: generateId(),
+          title: getLabel(node),
+          url: node.url as string,
+          order: index,
+        }));
+
+    const collectSubGroups = (folder: BookmarkNode, pathPrefix: string, subGroups: SubGroup[]) => {
+      const childFolders = (folder.children || []).filter((child) => child.children && child.children.length > 0);
+      childFolders.forEach((child) => {
+        const namePart = getLabel(child);
+        const pathName = pathPrefix ? `${pathPrefix} / ${namePart}` : namePart;
+        const directBookmarks = (child.children || []).filter((item) => item.url);
+        if (directBookmarks.length > 0) {
+          subGroups.push({
+            id: generateId(),
+            name: pathName,
+            order: subGroups.length,
+            tiles: makeTiles(directBookmarks),
+          });
+        }
+        collectSubGroups(child, pathName, subGroups);
+      });
+    };
+
+    const groupsToAdd: Group[] = [];
+    const looseBookmarks: BookmarkNode[] = [];
+
+    selectedTopLevel.forEach((id) => {
+      const node = nodeMap.get(id);
+      if (!node) return;
+      if (node.url) {
+        looseBookmarks.push(node);
+        return;
+      }
+      const directBookmarks = (node.children || []).filter((item) => item.url);
+      const subGroups: SubGroup[] = [];
+      collectSubGroups(node, '', subGroups);
+      groupsToAdd.push({
+        id: generateId(),
+        name: getLabel(node),
+        order: 0,
+        tiles: makeTiles(directBookmarks),
+        subGroups,
+      });
+    });
+
+    if (looseBookmarks.length > 0) {
+      groupsToAdd.push({
+        id: generateId(),
+        name: 'Imported Bookmarks',
+        order: 0,
+        tiles: makeTiles(looseBookmarks),
+        subGroups: [],
+      });
+    }
+
+    if (groupsToAdd.length === 0) return;
+
+    const loadedData = await loadData();
+    const tab = loadedData.tabs.find((t) => t.id === data.activeTabId);
+    if (!tab) return;
+
+    const baseOrder = tab.groups.length;
+    groupsToAdd.forEach((group, index) => {
+      group.order = baseOrder + index;
+    });
+
+    tab.groups.push(...groupsToAdd);
+    await saveData(loadedData);
+    await refreshData();
   };
 
   // Tab handlers
@@ -602,6 +766,7 @@ function App() {
         onDeleteTab={handleDeleteTab}
         onAddGroup={handleAddGroup}
         onImport={handleImport}
+        onImportChrome={handleOpenChromeImport}
         onExport={handleExport}
         isDarkMode={isDarkMode}
         onToggleTheme={() => setIsDarkMode((prev) => !prev)}
@@ -655,6 +820,10 @@ function App() {
                     onReorderTilesInSubGroup={(subGroupId, tileIds) => handleReorderTilesInSubGroup(group.id, subGroupId, tileIds)}
                     onReorderSubGroups={(subGroupIds) => handleReorderSubGroups(group.id, subGroupIds)}
                     onMoveTile={(tileId, fromSubGroupId, toSubGroupId) => handleMoveTile(group.id, tileId, fromSubGroupId, toSubGroupId)}
+                    onMoveTileAcrossGroups={(fromGroupId, toGroupId, tileId, fromSubGroupId, toSubGroupId) =>
+                      handleMoveTileAcrossGroups(fromGroupId, toGroupId, tileId, fromSubGroupId, toSubGroupId)}
+                    onMoveSubGroupAcrossGroups={(fromGroupId, toGroupId, subGroupId) =>
+                      handleMoveSubGroupAcrossGroups(fromGroupId, toGroupId, subGroupId)}
                   />
                 ))}
             </div>
@@ -684,6 +853,10 @@ function App() {
                 onReorderTilesInSubGroup={(subGroupId, tileIds) => handleReorderTilesInSubGroup(group.id, subGroupId, tileIds)}
                 onReorderSubGroups={(subGroupIds) => handleReorderSubGroups(group.id, subGroupIds)}
                 onMoveTile={(tileId, fromSubGroupId, toSubGroupId) => handleMoveTile(group.id, tileId, fromSubGroupId, toSubGroupId)}
+                onMoveTileAcrossGroups={(fromGroupId, toGroupId, tileId, fromSubGroupId, toSubGroupId) =>
+                  handleMoveTileAcrossGroups(fromGroupId, toGroupId, tileId, fromSubGroupId, toSubGroupId)}
+                onMoveSubGroupAcrossGroups={(fromGroupId, toGroupId, subGroupId) =>
+                  handleMoveSubGroupAcrossGroups(fromGroupId, toGroupId, subGroupId)}
               />
             ))
         )}
@@ -703,6 +876,7 @@ function App() {
         onClose={() => setSubGroupModal({ isOpen: false, mode: 'add' })}
         onSave={handleSaveSubGroup}
         initialName={subGroupModal.initialName}
+        initialColor={subGroupModal.initialColor}
         mode={subGroupModal.mode}
       />
 
@@ -714,6 +888,12 @@ function App() {
         initialUrl={tileModal.initialUrl}
         initialColor={tileModal.initialColor}
         mode={tileModal.mode}
+      />
+
+      <BookmarkImportModal
+        isOpen={bookmarkImportModalOpen}
+        onClose={() => setBookmarkImportModalOpen(false)}
+        onImport={handleImportFromChrome}
       />
     </div>
   );

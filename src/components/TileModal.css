@@ -121,3 +121,28 @@
   border-radius: 6px;
   border: none;
 }
+
+.color-clear-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.color-clear-btn:hover {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+body.theme-dark .color-clear-btn {
+  background: rgba(29, 36, 48, 0.9);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+body.theme-dark .color-clear-btn:hover {
+  background: rgba(36, 44, 58, 0.95);
+}

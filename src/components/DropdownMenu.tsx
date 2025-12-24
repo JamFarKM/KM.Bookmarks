@@ -15,9 +15,10 @@ interface DropdownMenuProps {
   onOpenChange?: (isOpen: boolean) => void;
   position?: { top: number; left: number };
   hideTrigger?: boolean;
+  triggerLabel?: string;
 }
 
-function DropdownMenu({ items, isOpen, onOpenChange, position, hideTrigger }: DropdownMenuProps) {
+function DropdownMenu({ items, isOpen, onOpenChange, position, hideTrigger, triggerLabel }: DropdownMenuProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const [internalPosition, setInternalPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -80,7 +81,7 @@ function DropdownMenu({ items, isOpen, onOpenChange, position, hideTrigger }: Dr
             onClick={handleToggle}
             title="More options"
           >
-            ...
+            {triggerLabel || '...'}
           </button>
         </div>
       )}
